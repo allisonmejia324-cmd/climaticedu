@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CLIMATICEDU — Prototipo Interactivo (funcional)</title>
+
+  <!-- Chart.js (CDN estable) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{--bg:#f4fbff;--card:#ffffff;--accent:#0a5275}
+    body{font-family:Inter,system-ui,Arial,sans-serif;margin:0;background:var(--bg);color:#0b2633}
+    header{background:var(--accent);color:#fff;padding:20px;text-align:center}
+    nav{display:flex;gap:12px;justify-content:center;padding:12px;background:#083a4f;flex-wrap:wrap}
+    nav a{color:#fff;text-decoration:none;font-weight:600}
+    .container{max-width:1100px;margin:24px auto;padding:0 18px}
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 20px rgba(3,10,18,0.06);margin-bottom:18px}
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:18px}
+    label{display:block;margin:8px 0 6px;font-weight:600}
+    input[type=range]{width:100%}
+    .small{font-size:0.9rem;color:#234}
+    canvas{background:#fff;border-radius:8px;width:100% !important;height:260px !important}
+    footer{padding:16px;text-align:center;color:#fff;background:var(--accent);margin-top:24px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    button{background:var(--accent);color:#fff;border:0;padding:10px 14px;border-radius:8px;cursor:pointer}
+    .muted{color:#556}
+    pre{background:#f7f9fb;padding:10px;border-radius:8px;overflow:auto}
+    @media(max-width:900px){.grid{grid-template-columns:1fr;}}
+    .hint{font-size:0.9rem;color:#446}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CLIMATICEDU</h1>
+    
+  </header>
+
+  <nav>
+    <a href="#sim">Simulación</a>
+    <a href="#model">Modelo & Cálculo diferencial</a>
+    <a href="#game">Misión: Salvar la ciudad</a>
+    <a href="#about">ODS 13</a>
+  </nav>
+
+<section id="agenda2030" style="padding: 40px; background: #f0f7ff;">
+  <h2 style="font-size: 28px; color:#003566; margin-bottom: 15px;">
+    🌍 INTRODUCCION: Agenda 2030 – Objetivo 13: Acción por el Clima
+  </h2>
+
+  <p style="font-size: 18px; line-height: 1.7;">
+  El cambio climático se debe a las actividades humanas y amenaza la vida en la Tierra tal como la conocemos. Con el aumento de las emisiones de gases de efecto invernadero, el cambio climático evoluciona a un ritmo mucho más rápido de lo previsto. Sus efectos pueden ser devastadores y pueden provocar fenómenos meteorológicos extremos y cambiantes, así como la subida del nivel del mar.
+De no controlarse, el cambio climático echará por tierra muchos de los avances logrados en materia de desarrollo en los últimos años. También provocará migraciones masivas que derivarán en inestabilidad y guerras.
+Para limitar el calentamiento global a 1,5 °C por encima de los niveles preindustriales, las emisiones ya deberían estar disminuyendo y necesitan reducirse casi a la mitad para 2030, dentro de solo siete años. Sin embargo, estamos muy lejos de lograr este objetivo.
+Es crucial tomar medidas urgentes y transformadoras que vayan más allá de meros planes y promesas. Esto exige aumentar las ambiciones, abarcar economías enteras y avanzar hacia un desarrollo resiliente al clima, al tiempo que se traza una trayectoria clara para lograr cero emisiones netas. El tiempo se acaba y es necesario tomar medidas inmediatas para evitar consecuencias catastróficas y garantizar un futuro sostenible a las generaciones venideras.
+  </p>
+
+  
+</section>
+
+
+  <main class="container">
+    <!-- SIMULACIÓN -->
+    <section id="sim" class="card">
+      <h2>Simulación interactiva</h2>
+      <p class="small">Manipula variables y ejecuta la simulación. El integrador usado aquí es un <strong>integrador personalizado predictor-corrector de dos etapas</strong> (implementado en este archivo) — diseñado para enseñanza y conexión con Cálculo Diferencial.</p>
+
+      <div class="grid">
+        <div>
+          <div class="card">
+            <h3>Variables (controles)</h3>
+
+            <label>Emisiones antropogénicas (GtCO₂/año): <span id="emissionsVal">40</span></label>
+            <input id="emissions" type="range" min="0" max="80" step="1" value="40">
+
+            <label>Deforestación (índice 0-1): <span id="defVal">0.30</span></label>
+            <input id="deforestation" type="range" min="0" max="1" step="0.01" value="0.30">
+
+            <label>Política de mitigación (0 = ninguna, 1 = ambiciosa): <span id="policyVal">0.20</span></label>
+            <input id="policy" type="range" min="0" max="1" step="0.01" value="0.20">
+
+            <label>Años a integrar: <span id="yearsVal">100</span> años</label>
+            <input id="years" type="range" min="10" max="200" step="1" value="100">
+
+            <label>Δt (paso de integración en años): <span id="dtVal">0.5</span></label>
+            <input id="dt" type="range" min="0.1" max="2" step="0.1" value="0.5">
+
+            <div style="margin-top:12px" class="controls">
+              <button id="run">Ejecutar Simulación</button>
+              <button id="reset">Restablecer</button>
+              <button id="showEq">Mostrar Ecuaciones</button>
+            </div>
+          </div>
+
+          <div class="card" id="equations" style="display:none">
+            <h3>Ecuaciones y conexión con Cálculo Diferencial</h3>
+            <p class="muted">Modelo didáctico (simplificado). Aquí se muestran las EDO que simulamos y cómo las discretizamos con el integrador personalizado.</p>
+            <pre>
+Ecuaciones (simplificadas para enseñanza):
+
+  dT/dt = α * (E_eff) - β * (T - T0)
+  dS/dt = γ * (T - T0)
+
+  donde:
+    T = incremento de temperatura (°C sobre línea base)
+    S = aumento del nivel del mar (cm)
+    E_eff = emisiones efectivas = E * (1 - P)
+    α, β, γ son parámetros didácticos.
+
+Implementación numérica (integrador personalizado predictor-corrector):
+  1) k1 = f(x_n, t_n)
+  2) x_pred = x_n + dt * k1
+  3) k2 = f(x_pred, t_n+dt)
+  4) x_{n+1} = x_n + dt * (0.5*k1 + 0.5*k2)
+
+Este enfoque es un predictor-corrector de dos etapas (mejora la estabilidad frente a Euler simple).
+            </pre>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h3>Resultados</h3>
+            <canvas id="chart"></canvas>
+            <p class="small muted">Gráficas: ΔT (°C) y Nivel del mar (cm). Descarga CSV para análisis adicional.</p>
+            <div style="margin-top:8px;display:flex;gap:8px;">
+              <button id="downloadCsv">Descargar CSV</button>
+              <button id="toggleRaw">Mostrar datos numéricos</button>
+            </div>
+            <pre id="raw" style="display:none;margin-top:8px;max-height:200px"></pre>
+          </div>
+
+          <div class="card">
+            <h3>Indicadores instantáneos</h3>
+            <p>Temperatura final (°C): <strong id="tFinal">-</strong></p>
+            <p>Nivel del mar final (cm): <strong id="sFinal">-</strong></p>
+            <p>Puntuación de sostenibilidad (0-100): <strong id="score">-</strong></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- MODELO -->
+    <section id="model" class="card">
+      <h2>Modelo matemático y justificación</h2>
+   <section id="modelo-matematico" style="padding: 30px;">
+  
+
+  <p style="font-size:18px; line-height:1.7;">
+    El simulador de ClimaticEdu está basado en un modelo de 
+    <b>cálculo diferencial desarrollado internamente </b>.
+    Se utiliza una ecuación diferencial para describir el cambio instantáneo
+    de la temperatura global:
+  </p>
+
+  <pre style="background:#e5f1ff; padding:15px; border-radius:10px; font-size:17px;">
+dT/dt = k · (CO2 − CO2_base) − M
+  </pre>
+
+  <p style="font-size:18px; line-height:1.7;">Donde:</p>
+
+  <ul style="font-size:18px; line-height:1.7;">
+    <li><b>dT/dt</b>: cambio instantáneo de temperatura</li>
+    <li><b>CO2</b>: nivel actual de dióxido de carbono</li>
+    <li><b>CO2_base</b>: nivel preindustrial</li>
+    <li><b>k</b>: coeficiente de sensibilidad climática</li>
+    <li><b>M</b>: fuerza de mitigación por políticas ambientales</li>
+  </ul>
+
+  <p style="font-size:18px;">
+    El simulador usa esta ecuación para calcular el comportamiento futuro
+    de la temperatura mientras el usuario modifica variables en tiempo real.
+  </p>
+</section>
+
+
+      <ul>
+        <li>Parámetros de ejemplo: α = sensibilidad por emisiones, β = disipación, γ = relación temperatura → nivel del mar.</li>
+        <li>El integrador predictor-corrector reduce error truncamiento frente a Euler explícito y es fácil de relacionar en clase con el concepto de derivada.</li>
+        <li>En el código está documentado paso a paso para que lo puedas presentar y justificar ante el docente.</li>
+      </ul>
+    </section>
+
+<!-- ======================= JUEGO ACCIÓN POR EL CLIMA (VERSIÓN CORREGIDA) ======================= -->
+
+<style>
+    .game-container {
+        width: 100%;
+        max-width: 700px;
+        height: 260px;
+        background: url('https://static.vecteezy.com/system/resources/thumbnails/053/658/596/small_2x/horizontal-or-landscape-of-smooth-asphalt-road-on-the-wide-grassland-there-were-grasses-and-trees-growing-on-both-sides-softe-color-of-mountain-and-blue-sky-with-white-clouds-free-vector.jpg') no-repeat center/cover;
+        border: 3px solid #2e7d32;
+        margin: 20px auto;
+        position: relative;
+        overflow: hidden;
+        border-radius: 10px;
+    }
+
+    .player {
+        width: 55px;
+        height: 55px;
+        position: absolute;
+        left: 40px;
+        bottom: 0;
+        background-size: contain;
+        background-repeat: no-repeat;
+    }
+
+    .obstacle {
+        width: 45px;
+        height: 45px;
+        background: url('https://i.imgur.com/9B8n8Xl.png') center/contain no-repeat;
+        position: absolute;
+        bottom: 0;
+        right: -60px;
+        display: none;
+    }
+
+    /* SALTO */
+    @keyframes jump {
+        0% { bottom: 0; }
+        30% { bottom: 120px; }
+        60% { bottom: 120px; }
+        100% { bottom: 0; }
+    }
+    .jump {
+        animation: jump 0.6s ease;
+    }
+
+    #startBtn, #restartBtn {
+        display: block;
+        margin: 10px auto;
+        padding: 10px 25px;
+        font-size: 18px;
+        background: #43a047;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    #restartBtn {
+        display: none;
+        background: #2e7d32;
+    }
+
+    .score, .mission-box {
+        text-align: center;
+        font-size: 20px;
+        font-weight: bold;
+        color: #1b5e20;
+    }
+
+    .selector {
+        width: 90%;
+        margin: 15px auto;
+        padding: 10px;
+        background: #e8f5e9;
+        border-radius: 10px;
+        border: 2px solid #66bb6a;
+        text-align: center;
+    }
+
+    select {
+        padding: 6px;
+        font-size: 17px;
+    }
+</style>
+
+<!-- SELECTOR DE PERSONAJE -->
+<div class="selector">
+    <b>Selecciona personaje:</b><br>
+    <select id="characterSelect">
+        <option value="https://i.imgur.com/5dYdRCZ.png"> predeterminado </option>
+        <option value="https://i.imgur.com/FK4y3cX.png"> personita pixel </option>
+    
+    </select>
+</div>
+
+<!-- SELECTOR DE MISIÓN -->
+<div class="selector">
+    <b>Selecciona misión:</b><br>
+    <select id="missionSelect">
+        <option value="evadir3">Esquivar 3 basuras</option>
+        <option value="evadir5">Esquivar 5 basuras</option>
+        <option value="sobrevivir10">Sobrevivir 10 segundos</option>
+        <option value="saltar5">Saltar 5 veces</option>
+    </select>
+</div>
+
+<div class="mission-box">
+    Misión actual: <span id="missionText">Elige una misión</span>
+</div>
+
+<div class="score">Puntuación: <span id="score">0</span></div>
+
+<button id="startBtn">Iniciar Juego</button>
+<button id="restartBtn">Reiniciar</button>
+
+<div class="game-container">
+    <div class="player" id="player"></div>
+    <div class="obstacle" id="obstacle"></div>
+</div>
+
+<script>
+    const player = document.getElementById("player");
+    const obstacle = document.getElementById("obstacle");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const missionText = document.getElementById("missionText");
+    const scoreText = document.getElementById("score");
+    const missionSelect = document.getElementById("missionSelect");
+    const characterSelect = document.getElementById("characterSelect");
+
+    let score = 0;
+    let gameRunning = false;
+    let isJumping = false;
+    let obstacleSpeed = 5;
+    let missionGoal = 0;
+    let missionProgress = 0;
+    let survivalTime = 0;
+
+    let gameLoop;
+
+    // ACTUALIZAR PERSONAJE
+    characterSelect.onchange = () => {
+        player.style.backgroundImage = `url('https://static.vecteezy.com/system/resources/thumbnails/027/517/599/small_2x/pixel-art-red-hair-woman-character-png.png')`;
+    };
+    player.style.backgroundImage = `url('file:///C:/Users/allis/Downloads/pikachu_files/R.775596056994f4a38327d333379ce4d0')`;
+
+    // ACTUALIZAR MISIÓN
+    missionSelect.onchange = () => {
+        const mission = missionSelect.value;
+        if (mission === "evadir3") missionText.textContent = "Esquivar 3 basuras";
+        if (mission === "evadir5") missionText.textContent = "Esquivar 5 basuras";
+        if (mission === "sobrevivir10") missionText.textContent = "Sobrevivir 10 segundos";
+        if (mission === "saltar5") missionText.textContent = "Saltar 5 veces";
+    };
+
+    function startGame() {
+        score = 0;
+        missionProgress = 0;
+        survivalTime = 0;
+        scoreText.textContent = score;
+
+        obstacle.style.right = "-60px";
+        obstacle.style.display = "block";
+
+        startBtn.style.display = "none";
+        restartBtn.style.display = "none";
+
+        gameRunning = true;
+
+        setMissionGoal();
+        missionText.textContent = missionSelect.options[missionSelect.selectedIndex].text;
+
+        gameLoop = setInterval(() => {
+            moveObstacle();
+            checkCollision();
+            if (missionSelect.value === "sobrevivir10") survivalTime++;
+            checkMissionComplete();
+        }, 25);
+    }
+
+    function setMissionGoal() {
+        if (missionSelect.value === "evadir3") missionGoal = 3;
+        if (missionSelect.value === "evadir5") missionGoal = 5;
+        if (missionSelect.value === "sobrevivir10") missionGoal = 400; // 10s aprox
+        if (missionSelect.value === "saltar5") missionGoal = 5;
+    }
+
+    function moveObstacle() {
+        let pos = parseInt(getComputedStyle(obstacle).right);
+        obstacle.style.right = pos + obstacleSpeed + "px";
+
+        if (pos > 750) {
+            obstacle.style.right = "-60px";
+            score++;
+            scoreText.textContent = score;
+            missionProgress++;
+        }
+    }
+
+    function checkCollision() {
+        const playerRect = player.getBoundingClientRect();
+        const obstacleRect = obstacle.getBoundingClientRect();
+
+        if (
+            obstacleRect.left < playerRect.right - 20 &&
+            obstacleRect.right > playerRect.left + 20 &&
+            obstacleRect.top < playerRect.bottom &&
+            obstacleRect.bottom > playerRect.top
+        ) {
+            gameOver();
+        }
+    }
+
+    function jump() {
+        if (!isJumping && gameRunning) {
+            isJumping = true;
+            player.classList.add("jump");
+
+            if (missionSelect.value === "saltar5") missionProgress++;
+
+            setTimeout(() => {
+                player.classList.remove("jump");
+                isJumping = false;
+            }, 600);
+        }
+    }
+
+    document.addEventListener("keydown", e => {
+        if (e.code === "Space") jump();
+    });
+
+    document.addEventListener("click", () => jump());
+
+    function checkMissionComplete() {
+        if (
+            missionProgress >= missionGoal ||
+            (missionSelect.value === "sobrevivir10" && survivalTime >= missionGoal)
+        ) {
+            missionText.textContent = "¡MISIÓN COMPLETADA 🎉!";
+            gameOver();
+        }
+    }
+
+    function gameOver() {
+        clearInterval(gameLoop);
+        gameRunning = false;
+        obstacle.style.display = "none";
+        restartBtn.style.display = "block";
+    }
+
+    startBtn.onclick = startGame;
+    restartBtn.onclick = startGame;
+</script>
+
+<!-- =========================================================================== -->
+
+
+    <!-- MINIJUEGO -->
+    <section id="game" class="card">
+      <h2>Misión: Salvar la ciudad (minijuego)</h2>
+      <p class="small">Toma 10 decisiones; cada acción afecta emisiones y adaptación. El juego está bloqueado hasta que pulses "Iniciar misión".</p>
+
+      <div class="grid">
+        <div>
+          <div class="card">
+            <h3>Controles de la misión</h3>
+            <p class="small">Haz clic en las acciones para aplicarlas (sólo cuando la misión esté activa).</p>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="action" data-em="-2" data-ad="0.02">Subvención: reducir emisiones</button>
+              <button class="action" data-em="-1" data-ad="0.04">Reforestación</button>
+              <button class="action" data-em="0" data-ad="0.08">Infraestructura resistente</button>
+              <button class="action" data-em="1" data-ad="-0.05">Construcción no planificada</button>
+            </div>
+
+            <p style="margin-top:10px">Años restantes: <strong id="yearsLeft">10</strong></p>
+            <p>Puntaje: <strong id="gameScore">0</strong></p>
+
+            <div style="margin-top:10px" class="controls">
+              <button id="startGame">Iniciar Misión</button>
+              <button id="resetGame">Reiniciar</button>
+            </div>
+            <p class="hint">Sugerencia: combina acciones que bajen emisiones y aumenten adaptación para minimizar daño.</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h3>Estado de la ciudad</h3>
+            <p>Daño acumulado: <strong id="damage">0</strong> (umbral peligro: 100)</p>
+            <p class="small muted">Cuando la misión termina se muestra una evaluación final.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+
+
+  <script>
+    /* ====================
+       Parámetros didácticos
+       ==================== */
+    const params = {
+      alpha_base: 0.01, // sensibilidad de temperatura por emisiones (ajustable)
+      beta: 0.02,       // disipación hacia T0
+      gamma: 0.5        // cm/año por °C (simplificado)
+    };
+
+    // DOM references
+    const $ = id => document.getElementById(id);
+    const inputs = {
+      emissions: $('emissions'),
+      deforestation: $('deforestation'),
+      policy: $('policy'),
+      years: $('years'),
+      dt: $('dt')
+    };
+    const displays = {
+      emissionsVal: $('emissionsVal'),
+      defVal: $('defVal'),
+      policyVal: $('policyVal'),
+      yearsVal: $('yearsVal'),
+      dtVal: $('dtVal')
+    };
+
+    // Bind sliders to displays
+    function bindRange(el, disp, formatFn) {
+      const f = formatFn || (v => v);
+      disp.textContent = f(el.value);
+      el.addEventListener('input', () => disp.textContent = f(el.value));
+    }
+    bindRange(inputs.emissions, displays.emissionsVal);
+    bindRange(inputs.deforestation, displays.defVal, v => parseFloat(v).toFixed(2));
+    bindRange(inputs.policy, displays.policyVal, v => parseFloat(v).toFixed(2));
+    bindRange(inputs.years, displays.yearsVal);
+    bindRange(inputs.dt, displays.dtVal);
+
+    // Chart setup (Chart.js)
+    const ctx = $('chart').getContext('2d');
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: [], datasets: [
+        { label: 'ΔT (°C)', data: [], tension: 0.25, borderWidth: 2, yAxisID: 'y' },
+        { label: 'Nivel del mar (cm)', data: [], tension: 0.25, borderWidth: 2, yAxisID: 'y1' }
+      ]},
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          y: { type: 'linear', position: 'left', title: { display: true, text: '°C' } },
+          y1: { type: 'linear', position: 'right', title: { display: true, text: 'cm' }, grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+
+    // Raw data display & CSV
+    const raw = $('raw');
+    $('toggleRaw').addEventListener('click', () => raw.style.display = raw.style.display === 'none' ? 'block' : 'none');
+
+    // -----------------------
+    // Integrador personalizado
+    // predictor-corrector de 2 etapas (implementado "internamente")
+    // -----------------------
+    // state x = [T, S]
+    function derivatives(state, t, cfg) {
+      const T = state[0];
+      const S = state[1];
+      const T0 = 0;
+      const Eeff = Math.max(0, cfg.Einit * (1 - cfg.P)); // emisiones tras política
+      const alpha = params.alpha_base * (1 + cfg.def * 0.5); // efecto didáctico de deforestación sobre sensibilidad
+
+      const dTdt = alpha * Eeff - params.beta * (T - T0);
+      const dSdt = params.gamma * (T - T0);
+      return [dTdt, dSdt];
+    }
+
+    // integrador personalizado: predictor-corrector de dos pasos
+    // x_{n+1} = x_n + dt * (0.5*k1 + 0.5*k2)  donde k1 = f(x_n), k2 = f(x_pred)
+    function integradorPersonalizado(x0, t0, dt, steps, cfg) {
+      const years = [];
+      const arrT = [];
+      const arrS = [];
+      let x = [...x0];
+
+      for (let i = 0; i <= steps; i++) {
+        years.push(parseFloat((t0 + i * dt).toFixed(6)));
+        arrT.push(parseFloat(x[0].toFixed(6)));
+        arrS.push(parseFloat(x[1].toFixed(6)));
+
+        // compute k1
+        const k1 = derivatives(x, t0 + i * dt, cfg);
+        // predictor
+        const x_pred = [x[0] + dt * k1[0], x[1] + dt * k1[1]];
+        // compute k2 at predicted state
+        const k2 = derivatives(x_pred, t0 + (i + 1) * dt, cfg);
+        // corrector step
+        const x_next = [
+          x[0] + dt * 0.5 * (k1[0] + k2[0]),
+          x[1] + dt * 0.5 * (k1[1] + k2[1])
+        ];
+
+        x = x_next;
+      }
+
+      return { years, T: arrT, S: arrS };
+    }
+
+    // Simulación wrapper
+    function simulate(cfg) {
+      const steps = Math.floor(cfg.yearsNum / cfg.dtNum);
+      const result = integradorPersonalizado([0, 0], 0, cfg.dtNum, steps, cfg);
+      return result;
+    }
+
+    // Actualizar gráfica con datos
+    function updateChart(data) {
+      chart.data.labels = data.years;
+      chart.data.datasets[0].data = data.T;
+      chart.data.datasets[1].data = data.S;
+      chart.update();
+    }
+
+    // Conectar botones
+    $('run').addEventListener('click', () => {
+      const cfg = {
+        Einit: parseFloat(inputs.emissions.value),
+        def: parseFloat(inputs.deforestation.value),
+        P: parseFloat(inputs.policy.value),
+        yearsNum: parseFloat(inputs.years.value),
+        dtNum: parseFloat(inputs.dt.value)
+      };
+      // Validación simple
+      if (cfg.dtNum <= 0 || cfg.yearsNum <= 0) return alert('Ajusta Δt y años validos.');
+
+      const res = simulate(cfg);
+      updateChart(res);
+
+      $('tFinal').textContent = res.T[res.T.length - 1].toFixed(3);
+      $('sFinal').textContent = res.S[res.S.length - 1].toFixed(3);
+      const score = Math.max(0, Math.round(100 - (res.T[res.T.length - 1] * 12 + res.S[res.S.length - 1] * 0.4)));
+      $('score').textContent = score;
+
+      const csv = 'year,temperature_C,sea_level_cm\n' + res.years.map((y, i) => `${y.toFixed(3)},${res.T[i]},${res.S[i]}`).join('\n');
+      raw.textContent = csv;
+    });
+
+    $('reset').addEventListener('click', () => {
+      inputs.emissions.value = 40; inputs.deforestation.value = 0.30; inputs.policy.value = 0.20;
+      inputs.years.value = 100; inputs.dt.value = 0.5;
+      bindRange(inputs.emissions, displays.emissionsVal);
+      bindRange(inputs.deforestation, displays.defVal, v => parseFloat(v).toFixed(2));
+      bindRange(inputs.policy, displays.policyVal, v => parseFloat(v).toFixed(2));
+      bindRange(inputs.years, displays.yearsVal);
+      bindRange(inputs.dt, displays.dtVal);
+      chart.data.labels = []; chart.data.datasets.forEach(d => d.data = []); chart.update();
+      $('tFinal').textContent = '-'; $('sFinal').textContent = '-'; $('score').textContent = '-'; raw.textContent = '';
+    });
+
+    $('showEq').addEventListener('click', () => {
+      const el = $('equations');
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    });
+
+    $('downloadCsv').addEventListener('click', () => {
+      if (!raw.textContent) return alert('Ejecuta la simulación primero.');
+      const blob = new Blob([raw.textContent], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'sim_climaticedu.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    // --------------
+    // MINIJUEGO
+    // --------------
+    let gameState = { active: false, yearsLeft: 10, score: 0, damage: 0 };
+
+    function initGame() {
+      gameState = { active: false, yearsLeft: 10, score: 0, damage: 0 };
+      $('yearsLeft').textContent = gameState.yearsLeft;
+      $('gameScore').textContent = gameState.score;
+      $('damage').textContent = gameState.damage;
+      // visually disable action buttons until start
+      document.querySelectorAll('.action').forEach(b => b.disabled = true);
+    }
+    initGame();
+
+    // enable actions only when game active
+    document.getElementById('startGame').addEventListener('click', () => {
+      initGame();
+      gameState.active = true;
+      document.querySelectorAll('.action').forEach(b => b.disabled = false);
+      alert('Misión iniciada: toma 10 decisiones. Haz clic en acciones para aplicarlas.');
+    });
+
+    document.getElementById('resetGame').addEventListener('click', () => {
+      initGame();
+    });
+
+    document.querySelectorAll('.action').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!gameState.active) return alert('Presiona "Iniciar Misión" para comenzar.');
+        if (gameState.yearsLeft <= 0) return alert('La misión terminó. Reinicia para jugar de nuevo.');
+
+        const em = parseFloat(btn.dataset.em);
+        const ad = parseFloat(btn.dataset.ad);
+
+        // Efectos simplificados:
+        // - em (negativo reduce emisiones -> positivo para score)
+        // - ad aumenta adaptación reduciendo daño futuro
+        gameState.score += Math.max(0, Math.round(-em * 5 + ad * 50));
+        gameState.damage += Math.max(0, Math.round(20 - ad * 100 - em * 3));
+        gameState.yearsLeft -= 1;
+
+        // clamps
+        if (gameState.damage < 0) gameState.damage = 0;
+        if (gameState.score < 0) gameState.score = 0;
+
+        // update UI
+        $('yearsLeft').textContent = gameState.yearsLeft;
+        $('gameScore').textContent = gameState.score;
+        $('damage').textContent = gameState.damage;
+
+        if (gameState.yearsLeft === 0) {
+          gameState.active = false;
+          document.querySelectorAll('.action').forEach(b => b.disabled = true);
+          endGame();
+        }
+      });
+    });
+
+    function endGame() {
+      const finalDamage = gameState.damage;
+      const finalScore = gameState.score - finalDamage;
+      const msg = finalScore > 20 ? '¡Felicidades! Lograste proteger gran parte de la ciudad.' : 'La ciudad sufrió daños importantes. Revisa las decisiones y prueba de nuevo.';
+      alert(msg + '\nPuntaje final: ' + finalScore + '\nDaño acumulado: ' + finalDamage);
+    }
+
+    // set initial displays
+    displays.emissionsVal.textContent = inputs.emissions.value;
+    displays.defVal.textContent = parseFloat(inputs.deforestation.value).toFixed(2);
+    displays.policyVal.textContent = parseFloat(inputs.policy.value).toFixed(2);
+    displays.yearsVal.textContent = inputs.years.value;
+    displays.dtVal.textContent = inputs.dt.value;
+
+  </script>
+
+<section id="miniciudad" style="padding:40px; background:#eef7ff;">
+  <h3 style="color:#003566;">🏙 Vista de la Mini-Ciudad</h3>
+
+  <p style="font-size:18px; line-height:1.7;">
+    Esta mini-ciudad representa visualmente los posibles estados
+    según las decisiones tomadas en el minijuego de ClimaticEdu.
+  </p>
+
+  <div style="display:flex; flex-wrap:wrap; gap:25px; margin-top:20px;">
+
+    <div>
+      <img src="https://th.bing.com/th/id/R.96abaea394e45819adada119e5807cd0?rik=ai5yqYcyJeDjcw&riu=http%3a%2f%2fwww.economianews.es%2fwp-content%2fuploads%2f2020%2f03%2fciudad-sostenible.jpg&ehk=CrDBvAKaoMC17Bsuw0c8dg%2f%2frWAhmPHeMylpRjSgjVI%3d&risl=&pid=ImgRaw&r=0;"  width="300" height="300">
+      <p style="font-size:16px; text-align:center;">Ciudad en equilibrio</p>
+    </div>
+
+    <div>
+      <img src="https://cdn0.ecologiaverde.com/es/posts/6/0/0/las_ciudades_mas_contaminadas_del_mundo_6_orig.jpg"  width="300" height="300">
+      <p style="font-size:16px; text-align:center;" >Ciudad con contaminación</p>
+    </div>
+
+    <div>
+      <img src="https://tecnofuturo.net/wp-content/uploads/vista-ciudad-futurista-cambio.webp" width="300" height="300">
+      <p style="font-size:16px; text-align:center;">Ciudad con mitigación</p>
+
+    </div>
+
+  </div>
+
+  <p style="margin-top:20px; font-size:18px;">
+  </p>
+
+   <section id="about" class="card">
+      <h2>ODS 13 — Acción por el Clima</h2>
+      <p>ClimaticEdu está alineado con ODS 13: fomentar educación, sensibilización y medidas de mitigación y adaptación. La plataforma traduce decisiones en resultados cuantificables para facilitar el aprendizaje activo y la discusión en aula.</p>
+    </section>
+  </main>
+
+</section>
+
+
+</body>
+</html>
